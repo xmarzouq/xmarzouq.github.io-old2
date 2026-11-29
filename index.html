@@ -1,0 +1,1387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark light" />
+<link rel="icon" href="data:," />
+<title>Marzouq — Backend Lead · CV</title>
+<style>
+  :root{
+    --bg:#0f141a; --bg-2:#131a21; --panel:#161e27; --panel-2:#1c2631;
+    --ink:#eef6fc; --ink-dim:#c3d5e2; --ink-faint:#8496a5;
+    --acc:#1668a0; --acc-bright:#4db8f7; --acc-pale:#a8ddfa;
+    --line:rgba(168,221,250,.20); --line-soft:rgba(255,255,255,.09);
+    --glow:rgba(77,184,247,.35); --chip:#1a242f;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --bg:#f2f7fb; --bg-2:#e8f1f8; --panel:#ffffff; --panel-2:#eef5fa;
+      --ink:#12222f; --ink-dim:#3d5265; --ink-faint:#64798a;
+      --acc:#075985; --acc-bright:#0284c7; --acc-pale:#075985;
+      --line:rgba(7,89,133,.30); --line-soft:rgba(7,89,133,.14);
+      --glow:rgba(2,132,199,.20); --chip:#e6f0f7;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{overflow:hidden;max-width:100%;height:100%;overscroll-behavior:none;touch-action:none}
+  body{margin:0;background:var(--bg);color:var(--ink);height:100svh;height:100dvh;overflow:hidden;position:fixed;inset:0;width:100%;
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+    line-height:1.6;-webkit-font-smoothing:antialiased}
+  .mono{font-family:"Cascadia Code","JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  a{color:var(--acc-pale)}
+  @media (prefers-color-scheme: light){ a{color:var(--acc)} }
+
+  /* ============================================================
+     THE BRAIN — the whole site IS the free node-graph, full-bleed.
+     No square, no frame, no wrapper: the canvas fills the whole
+     viewport, the page is locked (no scrolling at all), and you
+     pan the graph itself right / left / up / down. Each node's
+     story lives in a floating tip beside the node.
+     ============================================================ */
+  .graph-frame{position:fixed;inset:0;min-width:0;margin:0;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    border:0;border-radius:0;overflow:hidden;isolation:isolate;
+    box-shadow:none;
+    background:
+      radial-gradient(120% 90% at 78% -10%, rgba(22,104,160,.32), transparent 60%),
+      radial-gradient(110% 100% at -12% 112%, rgba(22,104,160,.24), transparent 60%),
+      var(--bg-2)}
+  @media (prefers-color-scheme: light){
+    .graph-frame{background:
+      radial-gradient(120% 90% at 78% -10%, rgba(168,221,250,.55), transparent 60%),
+      radial-gradient(110% 100% at -12% 112%, rgba(168,221,250,.45), transparent 60%),
+      var(--bg-2)}
+  }
+  #graphCanvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+  #graphCanvas:active{cursor:grabbing}
+  #graphCanvas.over-node{cursor:pointer}
+  #graphCanvas:focus-visible{outline:2px solid var(--acc-bright);outline-offset:-2px}
+
+  .graph-tag{position:absolute;z-index:4;top:max(16px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));pointer-events:none;max-width:min(430px,72vw)}
+  .graph-tag .kicker{font-size:.7rem;letter-spacing:.22em;color:var(--ink-faint)}
+  .graph-tag .hint{margin-top:3px;font-size:.84rem;color:var(--ink-dim)}
+  .graph-tag .explored{margin-top:4px;font-size:.74rem;color:var(--acc-bright);letter-spacing:.03em}
+  @media (max-width:640px){ .graph-tag .hint{display:none} }
+
+  /* the floating tip that appears beside a node — its story lives
+     here, next to the node itself. Hidden by default; fades in on
+     hover / tap / zoom-in and fades out fast when the cursor
+     leaves the node. Position (left/top) is set by JS each frame
+     so it tracks the node while the graph drifts and zooms. */
+  .node-panel{position:absolute;z-index:6;left:0;top:0;width:min(320px,calc(100% - 24px));
+    max-height:calc(100% - 16px);overflow-y:auto;
+    background:color-mix(in srgb, var(--panel) 94%, transparent);
+    border:1px solid var(--line);border-radius:16px;padding:18px 20px 14px;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    box-shadow:0 28px 60px -24px rgba(0,0,0,.65);
+    opacity:0;visibility:hidden;pointer-events:none;
+    transform:translateY(6px) scale(.96);transform-origin:12px 50%;
+    transition:opacity .22s ease,transform .22s ease,visibility 0s linear .22s}
+  .node-panel.show{opacity:1;visibility:visible;pointer-events:auto;
+    transform:none;transition:opacity .18s ease,transform .18s ease,visibility 0s}
+  .node-panel .np-kicker{font-size:.68rem;letter-spacing:.2em;text-transform:uppercase;color:var(--acc-bright);font-weight:800}
+  .node-panel h1,.node-panel h2{margin:5px 0 6px;font-size:clamp(1.25rem,3.4vw,1.55rem);line-height:1.15;font-weight:800}
+  .node-panel p{margin:0;color:var(--ink-dim);font-size:.92rem;line-height:1.55}
+  .node-panel .np-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .node-panel .np-meta span{font-size:.78rem;font-weight:700;padding:4px 11px;border-radius:99px;
+    background:rgba(22,104,160,.35);color:var(--acc-pale)}
+  @media (prefers-color-scheme: light){ .node-panel .np-meta span{color:var(--acc);background:rgba(2,132,199,.12)} }
+  .node-panel .np-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:18px}
+  .np-btn{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:9px 18px;border-radius:10px;
+    font-weight:700;font-size:.92rem;text-decoration:none;cursor:pointer;font-family:inherit;
+    border:1px solid var(--line);background:transparent;color:var(--ink);transition:transform .2s,border-color .2s,background .2s}
+  .np-btn:hover{transform:translateY(-2px);border-color:var(--acc-bright)}
+  .np-btn.primary{background:var(--acc);color:#eaf7ff;border-color:transparent}
+  .np-btn.primary:hover{background:#1b78b8}
+
+  /* animated name, root panel only */
+  .hero-name{font-size:clamp(1.7rem,5vw,2.2rem);font-weight:800;line-height:1.05;margin:5px 0 6px;letter-spacing:.04em}
+  .hero-name .ltr{display:inline-block;opacity:0;transform:translateY(22px);
+    background-image:linear-gradient(100deg,#1668a0 0%,#4db8f7 35%,#d9f2ff 50%,#4db8f7 65%,#1668a0 100%);
+    background-size:250% 100%;background-position:110% 0;
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    animation:heroIn .7s cubic-bezier(.2,.9,.3,1.2) forwards,sheenMove 5s linear infinite}
+  .hero-name .ltr:nth-child(1){animation-delay:.1s,0s}.hero-name .ltr:nth-child(2){animation-delay:.19s,-.7s}
+  .hero-name .ltr:nth-child(3){animation-delay:.28s,-1.4s}.hero-name .ltr:nth-child(4){animation-delay:.37s,-2.1s}
+  .hero-name .ltr:nth-child(5){animation-delay:.46s,-2.8s}.hero-name .ltr:nth-child(6){animation-delay:.55s,-3.5s}
+  .hero-name .ltr:nth-child(7){animation-delay:.64s,-4.2s}
+  @keyframes heroIn{to{opacity:1;transform:none}}
+  @keyframes sheenMove{from{background-position:110% 0}to{background-position:-110% 0}}
+  .root-lines{margin:0 0 10px;color:var(--acc-pale);font-weight:600;font-size:1rem;line-height:1.5;min-height:1.5em}
+  @media (prefers-color-scheme: light){ .root-lines{color:var(--acc)} }
+  /* typewriter caret beside the one root line currently typing */
+  .type-caret{display:inline-block;width:2px;height:1.05em;margin-left:3px;vertical-align:-.18em;
+    background:var(--acc-bright);animation:caretBlink .75s steps(1) infinite}
+  @keyframes caretBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+
+  /* zoom / overview controls */
+  .graph-controls{position:absolute;z-index:6;right:max(20px,env(safe-area-inset-right));bottom:max(22px,env(safe-area-inset-bottom));display:flex;gap:8px}
+  .ctl-btn{min-width:44px;height:44px;padding:0 12px;border-radius:99px;border:1px solid var(--line);cursor:pointer;
+    background:color-mix(in srgb, var(--panel) 88%, transparent);color:var(--acc-pale);font-size:1.05rem;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .2s,transform .2s;font-family:inherit}
+  .ctl-btn:hover{border-color:var(--acc-bright);transform:translateY(-2px)}
+  .ctl-btn.txt{font-size:.82rem;letter-spacing:.02em}
+  @media (prefers-color-scheme: light){ .ctl-btn{color:var(--acc)} }
+
+  /* graph-native discovery: a tiny search + cluster jumps,
+     chrome only, living in the corner of the graph itself */
+  .graph-discover{position:absolute;z-index:6;left:max(16px,env(safe-area-inset-left));bottom:max(20px,env(safe-area-inset-bottom));
+    display:flex;flex-direction:column;gap:7px;max-width:min(400px,calc(100vw - 150px))}
+  .gd-search{width:230px;max-width:100%;height:38px;padding:0 14px;border-radius:99px;border:1px solid var(--line);
+    background:color-mix(in srgb, var(--panel) 88%, transparent);color:var(--ink);font-family:inherit;font-size:.85rem;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);outline:none}
+  .gd-search::placeholder{color:var(--ink-faint)}
+  .gd-search:focus{border-color:var(--acc-bright)}
+  .gd-results{flex-direction:column;gap:5px;width:230px;max-width:100%}
+  .gd-result{text-align:left;min-height:34px;padding:6px 13px;border-radius:10px;border:1px solid var(--line);cursor:pointer;
+    background:color-mix(in srgb, var(--panel) 92%, transparent);color:var(--ink);font-family:inherit;font-size:.84rem;font-weight:600;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+  .gd-result:hover{border-color:var(--acc-bright)}
+  .gd-clusters{display:flex;flex-wrap:wrap;gap:6px}
+  .gd-cluster{min-height:30px;padding:4px 11px;border-radius:99px;border:1px solid var(--line);cursor:pointer;
+    background:color-mix(in srgb, var(--panel) 78%, transparent);color:var(--ink-dim);font-family:inherit;font-size:.76rem;font-weight:700;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);transition:border-color .2s,color .2s}
+  .gd-cluster:hover{border-color:var(--acc-bright);color:var(--acc-pale)}
+  @media (prefers-color-scheme: light){ .gd-cluster:hover{color:var(--acc)} }
+
+  @media (max-width:640px){
+    .graph-controls{top:10px;right:10px;bottom:auto;flex-direction:column;gap:6px}
+    .ctl-btn{min-width:38px;width:38px;height:38px;padding:0;font-size:.95rem;border-radius:50%}
+    .ctl-btn .ctl-txt{display:none}
+    .node-panel{width:min(300px,calc(100% - 24px));padding:15px 17px 11px;max-height:62%}
+    .graph-tag{top:12px;left:12px;max-width:calc(100vw - 76px)}
+    .graph-discover{left:12px;bottom:max(12px,env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
+    .gd-search{width:200px;height:36px}
+    .gd-results{width:200px}
+    .gd-cluster{font-size:.72rem;min-height:28px;padding:3px 9px}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{animation-duration:.001s !important;animation-iteration-count:1 !important;transition-duration:.001s !important}
+    .hero-name .ltr{opacity:1;transform:none}
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= THE BRAIN — free graph, full page, locked ================= -->
+    <div class="graph-frame" id="graphFrame">
+      <canvas id="graphCanvas" tabindex="0" role="application"
+        aria-label="Interactive graph of Marzouq's CV. Drag to pan, scroll or pinch to zoom, click or tap a node to zoom into it. Tab and arrow keys move between nodes, Enter opens a node, Escape returns to the full graph."></canvas>
+
+      <div class="graph-tag">
+        <div class="kicker">Hey u found me, investigate more here... :)</div>
+        <div class="hint">drag to pan · scroll / pinch to zoom · hover or tap a node — its story shows beside it</div>
+        <div class="explored mono" id="exploredCount">explored 0/38</div>
+      </div>
+
+      <div class="node-panel" id="nodePanel" aria-live="polite">
+        <div class="np-kicker" id="npKicker"></div>
+        <div id="npBody"></div>
+        <div class="np-meta" id="npMeta"></div>
+        <div class="np-row" id="npRow"></div>
+      </div>
+
+      <div class="graph-discover">
+        <div class="gd-results" id="gResults" style="display:none"></div>
+        <input class="gd-search" id="gSearch" type="search" autocomplete="off" spellcheck="false"
+          placeholder="search the graph — try Python" aria-label="Search the graph for a node">
+        <div class="gd-clusters" role="group" aria-label="Jump to a cluster">
+          <button type="button" class="gd-cluster" data-target="experience">experience</button>
+          <button type="button" class="gd-cluster" data-target="stack">things i use</button>
+          <button type="button" class="gd-cluster" data-target="projects">projects</button>
+          <button type="button" class="gd-cluster" data-target="github">github</button>
+          <button type="button" class="gd-cluster" data-target="education">education</button>
+          <button type="button" class="gd-cluster" data-target="contact">contact</button>
+        </div>
+      </div>
+
+      <div class="graph-controls">
+        <button class="ctl-btn" type="button" id="gzOut" aria-label="Zoom out">−</button>
+        <button class="ctl-btn" type="button" id="gzIn" aria-label="Zoom in">+</button>
+        <button class="ctl-btn txt" type="button" id="gzHome" aria-label="Back to the full graph">⤢<span class="ctl-txt">&nbsp;overview</span></button>
+      </div>
+    </div>
+
+<script>
+(function(){
+  "use strict";
+  var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.scrollTo(0, 0);
+
+  /* ============================================================
+     THE BRAIN — free node-graph explorer (2D canvas).
+     One interconnected graph in clusters. Pan in all four
+     directions, zoom with wheel / pinch / buttons / keys,
+     click a node to fly into it, click empty space to pull back.
+     ============================================================ */
+  var STACK_CTA = ["the kit on github ↗", "https://github.com/xmarzouq"];
+  var EXP_CTA = ["on linkedin ↗", "https://www.linkedin.com/in/Xmarzouq"];
+  var NODES = [
+    {id:"marzouq", label:"About me", cl:"root", x:0, y:0, r:30, hub:true, root:true,
+     kicker:"root",
+     desc:"backend lead @ DineNorder — building sth pioneering. I lead a team of 5 in Doha, from Cairo. Everything in this graph is a real piece of that work — drag it around, zoom in, tap anything.",
+     meta:["Team Lead @ DineNorder","Cairo, Egypt"], cta:["github ↗","https://github.com/xmarzouq"]},
+    {id:"experience", label:"experience", cl:"experience", x:560, y:-300, r:22, hub:true,
+     kicker:"cluster · work history", title:"experience",
+     desc:"Seven stops since 2022. DineNorder now — before that Qatar University, Seeds / QSTP, freelance work, two cybersecurity training runs, and the FIFA World Cup in Doha.",
+     meta:["2022 — now","Doha · Cairo · remote"], cta:["on linkedin ↗","https://www.linkedin.com/in/Xmarzouq"]},
+    {id:"dinenorder", label:"DineNorder", cl:"experience", x:705, y:-395, r:19,
+     kicker:"experience · current job", title:"DineNorder",
+     desc:"Multi-tenant SaaS for restaurants, and I lead its backend. 60+ tables: orders, inventory, bookings, payments, RBAC. FastAPI and PostgreSQL, with Celery and Redis doing the heavy lifting.",
+     meta:["team of 5","Sep 2025 — present"], cta:["dinenorder.qa ↗","https://dinenorder.qa"]},
+    {id:"ets", label:"ETS · Qatar University", cl:"experience", x:450, y:-425, r:17,
+     kicker:"experience · Qatar University", title:"ETS — emission trading",
+     desc:"The Emission Trading System at Qatar University. Auctions and asynchronous bid processing — FastAPI, PostgreSQL, Redis. Bids don't wait, so the backend can't either.",
+     meta:["Apr 2025 — Feb 2026"], cta:["ets-gcc.org ↗","https://ets-gcc.org/"]},
+    {id:"seeds", label:"Seeds · QSTP", cl:"experience", x:695, y:-210, r:15,
+     kicker:"experience", title:"Seeds · QSTP",
+     desc:"Backend services with FastAPI and PostgreSQL, shipped on AWS — EC2, RDS, S3, Route 53, IAM — with Docker, NGINX and CI/CD across dev, staging and production.",
+     meta:["Nov 2024 — Apr 2025","AWS"], cta:EXP_CTA},
+    {id:"freelance", label:"Freelance", cl:"experience", x:820, y:-305, r:14,
+     kicker:"experience", title:"Freelance",
+     desc:"REST APIs with Flask since Dec 2023 — service communication, latency down 15%, GitHub Actions pipelines, Docker-based deployments. Still running alongside the day job.",
+     meta:["Dec 2023 — present","remote"], cta:EXP_CTA},
+    {id:"ncsa", label:"Cyber Trainer · NCSA", cl:"experience", x:425, y:-250, r:13,
+     kicker:"experience · training", title:"Cyber Security Trainer — NCSA",
+     desc:"Cybersecurity workshops and hands-on training for students with the National Cyber Security Agency and Ibtechar, Doha. Mentoring included — engagement and retention up.",
+     meta:["Jul — Sep 2024","Doha"], cta:EXP_CTA},
+    {id:"suhail", label:"Cyber Trainer · Suhail", cl:"experience", x:540, y:-160, r:13,
+     kicker:"experience · training", title:"Cyber Security Trainer — Suhail",
+     desc:"Network scans and vulnerability hunting for Suhail Industrial Holding Group, plus DNS hardening — SPF, DMARC, DNSSEC — to lock down email security.",
+     meta:["Apr — Jun 2024","Doha"], cta:EXP_CTA},
+    {id:"fifa", label:"FIFA World Cup", cl:"experience", x:795, y:-155, r:14,
+     kicker:"experience", title:"FIFA World Cup — Host Broadcast Service",
+     desc:"IT/IS support in the middle of a World Cup: 2,000+ devices, 750+ laptops, and a staff location-based sign-in system I built to keep resources where they were needed.",
+     meta:["Aug — Dec 2022","Doha"], cta:EXP_CTA},
+    {id:"stack", label:"things i use", cl:"stack", x:-560, y:-300, r:22, hub:true,
+     kicker:"cluster · the daily kit", title:"things i use",
+     desc:"Python first. FastAPI, PostgreSQL, Redis, Docker — the kit I reach for every day, and the reason half the lines in this graph exist.",
+     meta:["Python · FastAPI · PostgreSQL"], cta:STACK_CTA},
+    {id:"python", label:"Python", cl:"stack", x:-695, y:-400, r:18,
+     kicker:"things i use · main language", title:"Python",
+     desc:"My main language since day one. FastAPI at DineNorder and on the ETS, Flask in the freelance years. If it has an API, I probably built it in this.",
+     meta:["FastAPI · Flask"], cta:STACK_CTA},
+    {id:"fastapi", label:"FastAPI", cl:"stack", x:-765, y:-255, r:16,
+     kicker:"things i use", title:"FastAPI",
+     desc:"The framework behind DineNorder and the ETS. Async by default, OpenAPI out of the box — with SQLAlchemy async and Pydantic doing the data work.",
+     meta:["async","OpenAPI"], cta:STACK_CTA},
+    {id:"flask", label:"Flask", cl:"stack", x:-610, y:-475, r:13,
+     kicker:"things i use", title:"Flask",
+     desc:"Where the freelance years ran — REST APIs, and a VoIP/VoD backend moving media over HTTP, UDP and TCP. Small framework, no excuses.",
+     meta:["REST","VoIP/VoD"], cta:STACK_CTA},
+    {id:"postgresql", label:"PostgreSQL", cl:"stack", x:-425, y:-420, r:16,
+     kicker:"things i use · data", title:"PostgreSQL",
+     desc:"Under almost everything I ship. 60+ tables at DineNorder alone — data models that have to survive growth, not just launch day.",
+     meta:["SQLAlchemy · Alembic"], cta:STACK_CTA},
+    {id:"redis", label:"Redis", cl:"stack", x:-705, y:-125, r:14,
+     kicker:"things i use", title:"Redis",
+     desc:"Caching and queues everywhere: bid processing on the ETS, Celery brokers and hot-path caching at DineNorder.",
+     meta:["cache · broker"], cta:STACK_CTA},
+    {id:"docker", label:"Docker", cl:"stack", x:-450, y:-185, r:15,
+     kicker:"things i use", title:"Docker",
+     desc:"Every service I ship runs in containers — Docker and Compose locally, NGINX in front, the same image from dev to production.",
+     meta:["Compose · NGINX"], cta:STACK_CTA},
+    {id:"aws", label:"AWS", cl:"stack", x:-825, y:-360, r:14,
+     kicker:"things i use", title:"AWS",
+     desc:"EC2, RDS, S3, Route 53 and IAM — the Seeds / QSTP stack ran on it, deployed with CI/CD across dev, staging and production.",
+     meta:["EC2 · RDS · S3"], cta:STACK_CTA},
+    {id:"celery", label:"Celery", cl:"stack", x:-590, y:-115, r:13,
+     kicker:"things i use", title:"Celery",
+     desc:"The async workhorse: background jobs and pipelines at DineNorder, so the API answers now and the heavy lifting happens behind it.",
+     meta:["async jobs"], cta:STACK_CTA},
+    {id:"sqlalchemy", label:"SQLAlchemy", cl:"stack", x:-325, y:-325, r:13,
+     kicker:"things i use", title:"SQLAlchemy",
+     desc:"Async SQLAlchemy over PostgreSQL, with Alembic migrations — how 60+ tables stay sane while the product keeps moving.",
+     meta:["async · Alembic"], cta:STACK_CTA},
+    {id:"typescript", label:"TypeScript", cl:"stack", x:-480, y:-485, r:12,
+     kicker:"things i use", title:"TypeScript",
+     desc:"The second language in the kit — TypeScript and JavaScript when the work crosses to the front of the stack.",
+     meta:["JavaScript"], cta:STACK_CTA},
+    {id:"observability", label:"Sentry · Grafana", cl:"stack", x:-345, y:-225, r:12,
+     kicker:"things i use · production", title:"Observability",
+     desc:"Production you can actually see: Sentry for errors, Prometheus and Grafana for metrics. If it breaks at 3am, I want a graph to tell me before a customer does.",
+     meta:["Sentry · Prometheus · Grafana"], cta:STACK_CTA},
+    {id:"projects", label:"projects", cl:"projects", x:-560, y:300, r:22, hub:true,
+     kicker:"cluster · the work, pinned", title:"projects",
+     desc:"Three pinned on GitHub, plus the ones that shipped at work. checkout the pinned ones ↓",
+     meta:["3 pinned","2 shipped at work"], cta:["on github ↗","https://github.com/xmarzouq"]},
+    {id:"payment-links", label:"payment-links", cl:"projects", x:-715, y:215, r:16,
+     kicker:"projects · pinned", title:"payment-links",
+     desc:"Share a link, get paid. A payment links service from my work around restaurant and e-commerce platforms.",
+     meta:["Python","Payments"], cta:["open the repo ↗","https://github.com/xmarzouq/payment-links"]},
+    {id:"task-manager", label:"task-manager", cl:"projects", x:-725, y:365, r:15,
+     kicker:"projects · pinned", title:"task-manager",
+     desc:"A task management app — the classic done properly: clean API design, real data modeling, no shortcuts.",
+     meta:["Python","REST"], cta:["open the repo ↗","https://github.com/xmarzouq/task-manager"]},
+    {id:"secure-data-transfer", label:"Secure-Data-Transfer", cl:"projects", x:-465, y:435, r:16,
+     kicker:"projects · pinned", title:"Secure-Data-Transfer",
+     desc:"Encrypted file transfer on a Raspberry Pi 4. Built it, automated it — deployment efficiency up 45%. Cybersecurity was my concentration; this is where it shows.",
+     meta:["Python","Raspberry Pi 4"], cta:["open the repo ↗","https://github.com/xmarzouq/Secure-Data-Transfer"]},
+    {id:"queryser", label:"Queryser", cl:"projects", x:-375, y:300, r:13,
+     kicker:"projects", title:"Queryser",
+     desc:"An interactive SQL query tool — Streamlit over PostgreSQL, with a custom optimizer and cost analysis so you see what a query really costs.",
+     meta:["Streamlit","PostgreSQL"], cta:["more on GitHub ↗","https://github.com/xmarzouq"]},
+    {id:"voip", label:"VoIP / VoD", cl:"projects", x:-600, y:475, r:12,
+     kicker:"projects", title:"VoIP & VoD backend",
+     desc:"A Flask backend moving voice and video over HTTP, UDP and TCP, containerized with Docker. Old project, still a good story about protocols.",
+     meta:["Flask","Docker"], cta:["more on GitHub ↗","https://github.com/xmarzouq"]},
+    {id:"github", label:"github activity", cl:"github", x:560, y:300, r:22, hub:true,
+     kicker:"cluster · proof of work", title:"github activity",
+     desc:"1,844 contributions. 1,063 in the last year. Most of it backend — APIs, data models, async pipelines. The contribution graph on my profile is the evidence. Figures last updated 29 Nov 2026.",
+     meta:["@xmarzouq","1,844 total"], cta:["open the profile ↗","https://github.com/xmarzouq"]},
+    {id:"contributions", label:"1,844 contributions", cl:"github", x:705, y:225, r:15,
+     kicker:"github · proof of work", title:"1,844 contributions",
+     desc:"Total contributions on GitHub — 1,063 of them in the last year alone. Most of it is backend work: APIs, data models, async pipelines. Figures last updated 29 Nov 2026.",
+     meta:["1,063 last year"], cta:["open the profile ↗","https://github.com/xmarzouq"]},
+    {id:"streak", label:"12-day streak", cl:"github", x:695, y:395, r:14,
+     kicker:"github · proof of work", title:"longest streak · 12 days",
+     desc:"Twelve straight days of shipping — the longest run in the graph. Consistency beats bursts; the contribution graph on my profile is the evidence.",
+     meta:["current streak · 1 day"], cta:["open the profile ↗","https://github.com/xmarzouq"]},
+    {id:"education", label:"education", cl:"education", x:0, y:520, r:20, hub:true,
+     kicker:"cluster · where it started", title:"education",
+     desc:"BSc Computer Science, cybersecurity concentration — Qatar University, 2020–2024. Azure AZ-900 and Cisco CCNA on top of that.",
+     meta:["Qatar University","2020 — 2024"], cta:["on linkedin ↗","https://www.linkedin.com/in/Xmarzouq"]},
+    {id:"qatar-university", label:"Qatar University", cl:"education", x:-155, y:595, r:15,
+     kicker:"education", title:"Qatar University",
+     desc:"BSc Computer Science with a cybersecurity concentration, 2020–2024 — and later the place I came back to as a backend engineer and research assistant on the ETS.",
+     meta:["BSc · 2020 — 2024"], cta:["on linkedin ↗","https://www.linkedin.com/in/Xmarzouq"]},
+    {id:"az-900", label:"Azure AZ-900", cl:"education", x:65, y:625, r:12,
+     kicker:"education · certification", title:"Azure Fundamentals — AZ-900",
+     desc:"Microsoft Azure Fundamentals certification. Cloud basics done properly, next to the AWS work I run in production.",
+     meta:["Microsoft"], cta:["on linkedin ↗","https://www.linkedin.com/in/Xmarzouq"]},
+    {id:"ccna", label:"Cisco CCNA", cl:"education", x:175, y:575, r:12,
+     kicker:"education · certification", title:"Cisco CCNA",
+     desc:"CCNA — Introduction to Networks. The networking foundation under the DNS and security work: SPF, DMARC, DNSSEC, scans.",
+     meta:["Cisco"], cta:["on linkedin ↗","https://www.linkedin.com/in/Xmarzouq"]},
+    {id:"contact", label:"get in touch", cl:"contact", x:0, y:-520, r:20, hub:true,
+     kicker:"cluster · say hello", title:"get in touch",
+     desc:"That's the whole brain — everything connects back here. Fastest route is LinkedIn or email. I read both.",
+     meta:["LinkedIn /in/Xmarzouq","Cairo, Egypt"], cta:["open LinkedIn ↗","https://www.linkedin.com/in/Xmarzouq"]},
+    {id:"linkedin", label:"LinkedIn", cl:"contact", x:-145, y:-595, r:14,
+     kicker:"contact", title:"LinkedIn",
+     desc:"Where I actually answer. /in/Xmarzouq — work history and the fastest way to reach me.",
+     meta:["/in/Xmarzouq"], cta:["open LinkedIn ↗","https://www.linkedin.com/in/Xmarzouq"]},
+    {id:"email", label:"email", cl:"contact", x:155, y:-590, r:13,
+     kicker:"contact", title:"email",
+     desc:"Business: tech@dinenorder.qa. Personal: moh.ali@dinenorder.qa. Both land with me — pick whichever fits.",
+     meta:["tech@dinenorder.qa","moh.ali@dinenorder.qa"], cta:["write to me ↗","mailto:tech@dinenorder.qa"]},
+    {id:"cairo", label:"Cairo, Egypt", cl:"contact", x:25, y:-645, r:12,
+     kicker:"contact · base", title:"Cairo, Egypt",
+     desc:"Based in Cairo, leading a team in Doha. Remote-first, timezone-flexible, and used to shipping across both.",
+     meta:["base · Cairo","team · Doha"], cta:["open LinkedIn ↗","https://www.linkedin.com/in/Xmarzouq"]}
+  ];
+  var EDGES = [
+    ["marzouq","experience"],["marzouq","stack"],["marzouq","projects"],["marzouq","github"],["marzouq","education"],["marzouq","contact"],
+    ["experience","dinenorder"],["experience","ets"],["experience","seeds"],["experience","freelance"],["experience","ncsa"],["experience","suhail"],["experience","fifa"],
+    ["dinenorder","ets"],["dinenorder","freelance"],
+    ["stack","python"],["stack","fastapi"],["stack","flask"],["stack","postgresql"],["stack","redis"],["stack","docker"],["stack","aws"],["stack","celery"],["stack","sqlalchemy"],["stack","typescript"],["stack","observability"],
+    ["python","fastapi"],["python","flask"],["fastapi","postgresql"],["fastapi","redis"],["postgresql","sqlalchemy"],["redis","celery"],["docker","aws"],
+    ["dinenorder","fastapi"],["dinenorder","postgresql"],["dinenorder","celery"],["dinenorder","docker"],
+    ["ets","fastapi"],["ets","redis"],["ets","postgresql"],["seeds","docker"],["seeds","aws"],
+    ["projects","payment-links"],["projects","task-manager"],["projects","secure-data-transfer"],["projects","queryser"],["projects","voip"],
+    ["payment-links","python"],["task-manager","python"],["secure-data-transfer","python"],["queryser","postgresql"],["voip","flask"],["voip","docker"],
+    ["github","contributions"],["github","streak"],["github","payment-links"],["github","task-manager"],["github","secure-data-transfer"],
+    ["education","qatar-university"],["education","az-900"],["education","ccna"],["ets","qatar-university"],
+    ["contact","linkedin"],["contact","email"],["contact","cairo"],["linkedin","github"],
+    ["stack","projects"],["experience","github"],["dinenorder","payment-links"]
+  ];
+
+  var frame = document.getElementById("graphFrame");
+  var canvas = document.getElementById("graphCanvas");
+  var panel = document.getElementById("nodePanel");
+  var kickerEl = document.getElementById("npKicker");
+  var bodyEl = document.getElementById("npBody");
+  var metaEl = document.getElementById("npMeta");
+  if(!frame || !canvas || !canvas.getContext){ return; }
+  var ctx = canvas.getContext("2d");
+  var lightMode = window.matchMedia("(prefers-color-scheme: light)").matches;
+  var byId = {}; NODES.forEach(function(n, i){ byId[n.id] = n; n.phase = i * 1.71; n.wx = n.x; n.wy = n.y; });
+  var adj = {}; NODES.forEach(function(n){ adj[n.id] = {}; });
+  EDGES.forEach(function(e){ if(byId[e[0]] && byId[e[1]]){ adj[e[0]][e[1]] = 1; adj[e[1]][e[0]] = 1; } });
+
+  var COLORS = lightMode
+    ? { root:"#075985", experience:"#0369a1", stack:"#0284c7", projects:"#0369a1", github:"#0284c7", education:"#0e7490", contact:"#0369a1" }
+    : { root:"#eaf7ff", experience:"#6ec3f5", stack:"#4db8f7", projects:"#9fd8fb", github:"#82cdf7", education:"#63b3ed", contact:"#bfe6fd" };
+  var EDGE = lightMode ? "2,132,199" : "125,205,252";
+  var INK = lightMode ? "#12222f" : "#eef6fc";
+  var PILL = lightMode ? "rgba(255,255,255,.88)" : "rgba(9,18,28,.78)";
+  /* globe marker labels sit on a near-opaque pill, so the sonar
+     rings, orbit lines and satellite glow passing behind them
+     never show through the text */
+  var GLOBE_PILL = lightMode ? "rgba(255,255,255,.96)" : "rgba(9,18,28,.94)";
+
+  /* glow sprite, tinted per cluster */
+  function makeGlow(rgb){
+    var c = document.createElement("canvas"); c.width = c.height = 128;
+    var g = c.getContext("2d");
+    var gr = g.createRadialGradient(64,64,0,64,64,64);
+    gr.addColorStop(0, "rgba(" + rgb + ",.55)"); gr.addColorStop(.4, "rgba(" + rgb + ",.18)"); gr.addColorStop(1, "rgba(" + rgb + ",0)");
+    g.fillStyle = gr; g.fillRect(0,0,128,128);
+    return c;
+  }
+  function hexRgb(hex){
+    var n = parseInt(hex.slice(1), 16);
+    return ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255);
+  }
+  var glows = {}; Object.keys(COLORS).forEach(function(k){ glows[k] = makeGlow(hexRgb(COLORS[k])); });
+
+  var stars = [];
+  for(var si = 0; si < 240; si++){
+    stars.push({x: (Math.random() - .5) * 3400, y: (Math.random() - .5) * 3000, r: Math.random() * 1.4 + .4, a: Math.random() * .5 + .15});
+  }
+
+  var W = 0, H = 0, DPR = 1;
+  var cam = {x: 0, y: 0, s: .5}, target = {x: 0, y: 0, s: .5};
+  var fitS = .5, selected = null, hover = null, atOverview = true, kbFocus = null;
+  var MAXS = 3.2;
+
+  function bounds(){
+    var minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+    NODES.forEach(function(n){
+      minX = Math.min(minX, n.x - n.r - 46); maxX = Math.max(maxX, n.x + n.r + 46);
+      minY = Math.min(minY, n.y - n.r - 46); maxY = Math.max(maxY, n.y + n.r + 46);
+    });
+    return {minX: minX, maxX: maxX, minY: minY, maxY: maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, w: maxX - minX, h: maxY - minY};
+  }
+  function fitTarget(){
+    var b = bounds();
+    var s = Math.min(W / b.w, H / b.h);
+    if(H > W * 1.05){
+      /* portrait phone: fit the graph to the viewport HEIGHT
+         instead of the width, so it fills the screen top to
+         bottom instead of floating in a band in the middle —
+         the sides pan into view. A minimum scale keeps the
+         leaf nodes from shrinking to unlabeled specks. */
+      s = Math.max(s, (H / b.h) * .92);
+      s = Math.max(s, .34);
+    }
+    s = Math.max(.16, Math.min(s, 1.05));
+    return {x: b.cx, y: b.cy, s: s};
+  }
+  function resize(){
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    W = frame.clientWidth; H = frame.clientHeight;
+    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+    var f = fitTarget(); fitS = f.s;
+    if(atOverview){ target = f; if(reduced){ cam = {x: f.x, y: f.y, s: f.s}; } }
+    target.s = Math.max(fitS * .55, Math.min(MAXS, target.s));
+  }
+  /* gentle idle drift / breathing for the whole graph — a slow
+     sway and a barely-there scale breath, applied inside w2s so
+     nodes, edges, labels, tips and hit-tests all move together */
+  var idle = {x: 0, y: 0, s: 1};
+  function w2s(wx, wy){ return {x: (wx - cam.x) * cam.s * idle.s + W / 2 + idle.x, y: (wy - cam.y) * cam.s * idle.s + H / 2 + idle.y}; }
+  function s2w(sx, sy){ return {x: (sx - W / 2) / cam.s + cam.x, y: (sy - H / 2) / cam.s + cam.y}; }
+  /* label text breathes with the zoom: it shrinks as you pull
+     back and grows as you come in, reaching its natural size
+     once you're fully zoomed into a node */
+  function labelScale(){
+    var v = Math.max(.6, Math.min(1, Math.pow(cam.s / 1.6, .6)));
+    if(W < 640) v = Math.max(.8, v);
+    return v;
+  }
+
+  /* hard pan clamp: in BOTH axes the camera centre is held
+     INSIDE the graph bounds, inset by 20% of the viewport's
+     half-span — so the viewport always keeps ~60% of its span
+     over the graph, and the globe at the centre (root node
+     included) stays ~70–80% on screen no matter how long or
+     hard you drag, up/down exactly like left/right. The old
+     clamp let the centre roam past the bounds (plus a sliver);
+     because the viewport is shorter than it is wide, that let
+     a long vertical drag push the globe almost fully off the
+     top/bottom edge — root node half-clipped, only a sliver of
+     the sphere left — while horizontal drags still looked fine. */
+  function clampPan(o){
+    var gb = bounds();
+    var hw = (W / 2) / o.s, hh = (H / 2) / o.s;
+    var loX = gb.minX + hw * .2, hiX = gb.maxX - hw * .2;
+    var loY = gb.minY + hh * .2, hiY = gb.maxY - hh * .2;
+    o.x = loX > hiX ? gb.cx : Math.max(loX, Math.min(hiX, o.x));
+    o.y = loY > hiY ? gb.cy : Math.max(loY, Math.min(hiY, o.y));
+  }
+
+  /* ---------- floating tip beside a node ----------
+     The node's story lives here, next to the node itself.
+     showTip fills + reveals it; hideTip fades it out fast.
+     tipPinned is set by a tap/click (touch has no hover, so a
+     tapped tip stays); with a mouse, hover alone rules — the
+     moment the cursor leaves the node, the tip fades. */
+  var tipNode = null, tipPinned = false;
+  var rowEl = document.getElementById("npRow");
+  /* the three root lines no longer stack up together — one at a
+     time is typed out, held, deleted, then the next takes its
+     turn, looping in order like a cursor writing and erasing */
+  var ROOT_LINES = ["backend lead @ DineNorder", "building sth pioneering", "explore · discover · think"];
+  var typeTimer = null;
+  function stopTypewriter(){
+    if(typeTimer){ clearTimeout(typeTimer); typeTimer = null; }
+  }
+  function startTypewriter(){
+    stopTypewriter();
+    var el = bodyEl.querySelector(".typed-text");
+    if(!el) return;
+    var li = 0, ci = 0, deleting = false;
+    function tick(){
+      /* the tip may have been hidden or swapped mid-line */
+      if(!el.isConnected || tipNode === null || !tipNode.root){ typeTimer = null; return; }
+      var line = ROOT_LINES[li];
+      if(!deleting){
+        ci++;
+        el.textContent = line.slice(0, ci);
+        if(ci >= line.length){ deleting = true; typeTimer = setTimeout(tick, 1600); return; }
+        typeTimer = setTimeout(tick, 55);
+      } else {
+        ci--;
+        el.textContent = line.slice(0, Math.max(0, ci));
+        if(ci <= 0){ deleting = false; li = (li + 1) % ROOT_LINES.length; typeTimer = setTimeout(tick, 380); return; }
+        typeTimer = setTimeout(tick, 28);
+      }
+    }
+    typeTimer = setTimeout(tick, 250);
+  }
+  function showTip(n, pinned){
+    if(tipNode !== n){
+      tipNode = n;
+      kickerEl.textContent = n.kicker;
+      if(n.root){
+        bodyEl.innerHTML = '<h1 class="hero-name" aria-label="Marzouq">' +
+          '<span class="ltr" aria-hidden="true">M</span><span class="ltr" aria-hidden="true">ᴀ</span><span class="ltr" aria-hidden="true">ʀ</span><span class="ltr" aria-hidden="true">ᴢ</span><span class="ltr" aria-hidden="true">ᴏ</span><span class="ltr" aria-hidden="true">ᴜ</span><span class="ltr" aria-hidden="true">ǫ</span></h1>' +
+          (reduced
+            ? '<p class="root-lines">backend lead @ DineNorder<br>building sth pioneering<br>explore · discover · think</p>'
+            : '<p class="root-lines" aria-label="backend lead @ DineNorder. building sth pioneering. explore · discover · think"><span class="typed-text" aria-hidden="true"></span><span class="type-caret" aria-hidden="true"></span></p>') +
+          '<p>' + n.desc + '</p>';
+        if(reduced) stopTypewriter(); else startTypewriter();
+      } else {
+        stopTypewriter();
+        bodyEl.innerHTML = '<h2>' + (n.title || n.label) + '</h2><p>' + n.desc + '</p>';
+      }
+      metaEl.innerHTML = n.meta.map(function(m){ return '<span>' + m + '</span>'; }).join("");
+      /* the link is built only while the tip is shown, so a hidden
+         tip never leaves an unreachable control in the page */
+      rowEl.innerHTML = "";
+      var href = n.cta[1];
+      if(/^(https?:|mailto:)/.test(href)){
+        var a = document.createElement("a");
+        a.className = "np-btn primary";
+        a.textContent = n.cta[0]; a.setAttribute("href", href);
+        if(/^https?:/.test(href)){ a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener"); }
+        rowEl.appendChild(a);
+        rowEl.style.display = "";
+      } else { rowEl.style.display = "none"; }
+    }
+    tipPinned = !!pinned;
+    panel.classList.add("show");
+    positionTip();
+  }
+  function hideTip(){
+    stopTypewriter();
+    tipNode = null; tipPinned = false;
+    panel.classList.remove("show");
+    panel.style.transform = "";
+    rowEl.innerHTML = "";
+  }
+  function positionTip(){
+    if(!tipNode || !panel.classList.contains("show")) return;
+    /* the tip's text breathes with the zoom too — smaller when
+       you're far out, natural size once you're fully in */
+    var ts = Math.max(.72, Math.min(1, Math.pow(cam.s / 1.6, .5)));
+    panel.style.transform = "scale(" + ts.toFixed(3) + ")";
+    var sp = w2s(tipNode.wx, tipNode.wy);
+    var rs = Math.max(tipNode.r * cam.s, 3);
+    var pw = panel.offsetWidth, ph = panel.offsetHeight;
+    if(!pw || !ph) return;
+    /* keep the tip clear of the central root node + its label,
+       which sits above the root dot */
+    var root = byId["marzouq"], rp = w2s(root.wx, root.wy);
+    var rrs = Math.max(root.r * cam.s, 3);
+    var avoid = {x: rp.x - 100, y: rp.y - rrs - 48, w: 200, h: 60 + rrs};
+    function hits(x, y){ return x < avoid.x + avoid.w && x + pw > avoid.x && y < avoid.y + avoid.h && y + ph > avoid.y; }
+    var cands = [
+      {x: sp.x + rs + 16, y: sp.y - ph / 2},
+      {x: sp.x - rs - 16 - pw, y: sp.y - ph / 2},
+      {x: sp.x - pw / 2, y: sp.y + rs + 14},
+      {x: sp.x - pw / 2, y: sp.y - rs - 14 - ph}
+    ];
+    var pick = null;
+    for(var i = 0; i < cands.length; i++){
+      var cx = Math.max(8, Math.min(W - pw - 8, cands[i].x));
+      var cy = Math.max(8, Math.min(H - ph - 8, cands[i].y));
+      if(!pick) pick = {x: cx, y: cy};
+      if(!hits(cx, cy)){ pick = {x: cx, y: cy}; break; }
+    }
+    panel.style.left = pick.x + "px";
+    panel.style.top = pick.y + "px";
+  }
+
+  function focusNode(n){
+    selected = n; atOverview = false;
+    markVisited(n);
+    var s = n.root ? 1.05 : (n.hub ? 1.35 : 1.85);
+    s = Math.min(MAXS, Math.max(s, fitS * 1.6));
+    target.s = s;
+    target.x = n.x - (W * .5 - W / 2) / s;
+    target.y = n.y - (H * .42 - H / 2) / s;
+    showTip(n, true);
+  }
+  function overview(){
+    selected = null; atOverview = true;
+    target = fitTarget();
+    hideTip();
+  }
+  /* zoom anchored at a screen point: the world point under that
+     pixel stays under that pixel. The anchor is computed from the
+     TARGET camera (where the view is heading), not the animated
+     one — anchoring to the lagging animated camera made rapid
+     wheel ticks drift toward screen centre, so the zoom felt
+     like it happened "in general" instead of at the cursor. */
+  function zoomAt(sx, sy, factor){
+    var bx = (sx - W / 2) / target.s + target.x;
+    var by = (sy - H / 2) / target.s + target.y;
+    var ns = Math.max(fitS * .55, Math.min(MAXS, target.s * factor));
+    target.x = bx - (sx - W / 2) / ns;
+    target.y = by - (sy - H / 2) / ns;
+    target.s = ns;
+    atOverview = false;
+  }
+  function zoomCenter(factor){
+    if(selected){ var sp = w2s(selected.wx, selected.wy); zoomAt(sp.x, sp.y, factor); }
+    else zoomAt(W / 2, H / 2, factor);
+  }
+  /* tapping empty space only dismisses the text that appeared
+     beside the node — the camera stays exactly where it is.
+     (Pulling all the way back out is the overview button / Esc.) */
+  function clearSelection(){
+    selected = null;
+    hideTip();
+  }
+
+  /* ---------- pointer: pan, pinch, tap ---------- */
+  var ptrs = {}, drag = null, pinch = null, lastTap = {node: null, t: 0};
+  function localPos(ev){
+    var r = canvas.getBoundingClientRect();
+    return {x: ev.clientX - r.left, y: ev.clientY - r.top};
+  }
+  canvas.addEventListener("pointerdown", function(ev){
+    canvas.setPointerCapture(ev.pointerId);
+    var p = localPos(ev);
+    ptrs[ev.pointerId] = p;
+    if(Object.keys(ptrs).length === 1){
+      drag = {sx: p.x, sy: p.y, moved: 0, t: performance.now()};
+      pinch = null;
+    } else if(Object.keys(ptrs).length === 2){
+      var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]];
+      pinch = {d: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2};
+      drag = null;
+    }
+    canvas.focus({preventScroll: true});
+  });
+  canvas.addEventListener("pointermove", function(ev){
+    var p = localPos(ev);
+    var was = ptrs[ev.pointerId];
+    if(was && pinch && Object.keys(ptrs).length === 2){
+      ptrs[ev.pointerId] = p;
+      var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]];
+      var nd = Math.hypot(a.x - b.x, a.y - b.y);
+      var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if(pinch.d > 0) zoomAt(mx, my, nd / pinch.d);
+      target.x -= (mx - pinch.mx) / target.s; target.y -= (my - pinch.my) / target.s;
+      cam.x = target.x; cam.y = target.y;
+      pinch = {d: nd, mx: mx, my: my};
+      return;
+    }
+    ptrs[ev.pointerId] = p;
+    if(drag && was){
+      var dx = p.x - was.x, dy = p.y - was.y;
+      drag.moved += Math.abs(dx) + Math.abs(dy);
+      if(drag.moved > 4){
+        target.x -= dx / target.s; target.y -= dy / target.s;
+        cam.x = target.x; cam.y = target.y;
+        atOverview = false;
+      }
+      return;
+    }
+    /* hover (mouse only): the tip appears beside the node under
+       the cursor and fades out fast the moment it leaves */
+    if(ev.pointerType === "mouse"){
+      var hit = hitTest(p.x, p.y);
+      if(hit !== hover){
+        hover = hit;
+        canvas.classList.toggle("over-node", !!hit);
+        if(hit) showTip(hit, false); else hideTip();
+      }
+    }
+  });
+  function endPointer(ev){
+    var p = localPos(ev);
+    var wasDrag = drag, wasPinch = pinch;
+    delete ptrs[ev.pointerId];
+    if(Object.keys(ptrs).length < 2) pinch = null;
+    if(Object.keys(ptrs).length === 0){
+      if(wasDrag && !wasPinch && wasDrag.moved <= 6 && performance.now() - wasDrag.t < 600){
+        var hit = hitTest(p.x, p.y);
+        if(hit){
+          /* touch parity: the first tap flies in and shows the
+             tip; a second tap on the same node follows its link */
+          var nowT = performance.now();
+          if(ev.pointerType !== "mouse" && lastTap.node === hit && tipNode === hit && nowT - lastTap.t < 5000){
+            lastTap = {node: null, t: 0};
+            var href = hit.cta && hit.cta[1];
+            if(href && /^https?:/.test(href)) window.open(href, "_blank", "noopener");
+            else if(href && /^mailto:/.test(href)) window.location.href = href;
+          } else {
+            focusNode(hit);
+            lastTap = {node: hit, t: nowT};
+          }
+        } else clearSelection();
+      }
+      drag = null;
+    }
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", endPointer);
+  canvas.addEventListener("pointerleave", function(){
+    hover = null; canvas.classList.remove("over-node");
+    if(!tipPinned) hideTip();
+  });
+
+  canvas.addEventListener("wheel", function(ev){
+    ev.preventDefault();
+    var p = localPos(ev);
+    var dy = ev.deltaY * (ev.deltaMode === 1 ? 16 : 1);
+    var dx = ev.deltaX * (ev.deltaMode === 1 ? 16 : 1);
+    if(Math.abs(dx) > Math.abs(dy) && !ev.shiftKey){ target.x += dx / target.s; cam.x = target.x; atOverview = false; return; }
+    zoomAt(p.x, p.y, Math.exp(-dy * 0.0011));
+  }, {passive: false});
+  canvas.addEventListener("dblclick", function(ev){
+    var p = localPos(ev);
+    var hit = hitTest(p.x, p.y);
+    if(hit) focusNode(hit); else zoomAt(p.x, p.y, 1.6);
+  });
+
+  function hitTest(sx, sy){
+    /* the label pill is part of the node — tapping it selects
+       the node exactly like tapping the dot */
+    for(var j = NODES.length - 1; j >= 0; j--){
+      var lb = NODES[j]._label;
+      if(lb && sx >= lb.x && sx <= lb.x + lb.w && sy >= lb.y && sy <= lb.y + lb.h) return NODES[j];
+    }
+    var best = null, bestD = 1e9;
+    for(var i = NODES.length - 1; i >= 0; i--){
+      var n = NODES[i];
+      var sp = w2s(n.wx, n.wy);
+      var rr = Math.max(n.r * cam.s + 6, cam.s < .65 ? 26 : 18);
+      var d = Math.hypot(sx - sp.x, sy - sp.y);
+      if(d < rr && d < bestD){ best = n; bestD = d; }
+    }
+    return best;
+  }
+
+  /* ---------- buttons, keys, external jumps ---------- */
+  /* zoom buttons: zoom only — never scroll the page, never
+     leave focus parked on the button */
+  document.getElementById("gzIn").addEventListener("click", function(ev){ ev.preventDefault(); zoomCenter(1.3); ev.currentTarget.blur(); });
+  document.getElementById("gzOut").addEventListener("click", function(ev){ ev.preventDefault(); zoomCenter(1 / 1.3); ev.currentTarget.blur(); });
+  document.getElementById("gzHome").addEventListener("click", function(ev){ ev.preventDefault(); overview(); ev.currentTarget.blur(); });
+
+  /* ---------- graph-native discovery: visited state, the
+     explored counter, the in-graph search and cluster jumps --- */
+  var visited = {};
+  var exploredEl = document.getElementById("exploredCount");
+  function markVisited(n){
+    if(!n || visited[n.id]) return;
+    visited[n.id] = 1;
+    if(exploredEl) exploredEl.textContent = "explored " + Object.keys(visited).length + "/" + NODES.length;
+  }
+  var searchInput = document.getElementById("gSearch");
+  var resultsEl = document.getElementById("gResults");
+  function searchMatches(q){
+    q = (q || "").trim().toLowerCase();
+    if(!q) return [];
+    return NODES.filter(function(n){
+      return (n.label + " " + (n.title || "") + " " + n.id).toLowerCase().indexOf(q) >= 0;
+    }).slice(0, 6);
+  }
+  function goToNode(n){
+    resultsEl.style.display = "none";
+    searchInput.value = "";
+    focusNode(n);
+    searchInput.blur();
+  }
+  if(searchInput && resultsEl){
+    searchInput.addEventListener("input", function(){
+      var ms = searchMatches(searchInput.value);
+      resultsEl.innerHTML = "";
+      if(!ms.length){ resultsEl.style.display = "none"; return; }
+      ms.forEach(function(n){
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "gd-result"; b.textContent = n.label;
+        b.addEventListener("click", function(){ goToNode(n); });
+        resultsEl.appendChild(b);
+      });
+      resultsEl.style.display = "flex";
+    });
+    searchInput.addEventListener("keydown", function(ev){
+      if(ev.key === "Enter"){
+        var ms = searchMatches(searchInput.value);
+        if(ms.length) goToNode(ms[0]);
+        ev.preventDefault();
+      } else if(ev.key === "Escape"){
+        searchInput.value = ""; resultsEl.style.display = "none"; searchInput.blur();
+      }
+      ev.stopPropagation();
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".gd-cluster"), function(btn){
+    btn.addEventListener("click", function(ev){
+      ev.preventDefault();
+      var n = byId[btn.getAttribute("data-target")];
+      if(n) focusNode(n);
+      btn.blur();
+    });
+  });
+  function heroVisible(){
+    var r = frame.getBoundingClientRect();
+    return r.bottom > window.innerHeight * .35 && r.top < window.innerHeight * .65;
+  }
+  function ensureKbVisible(){
+    if(!kbFocus) return;
+    var sp = w2s(kbFocus.wx, kbFocus.wy);
+    if(sp.x < 70 || sp.x > W - 70 || sp.y < 70 || sp.y > H - 70){
+      target.x = kbFocus.x; target.y = kbFocus.y;
+    }
+  }
+  window.addEventListener("keydown", function(ev){
+    if(ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    var tag = (ev.target && ev.target.tagName) || "";
+    if(tag === "INPUT" || tag === "TEXTAREA") return;
+    if(!heroVisible() && ev.target !== canvas) return;
+    var onCanvas = document.activeElement === canvas || ev.target === canvas || tag === "BODY";
+    if(ev.key === "Tab"){
+      /* Tab walks the nodes themselves while the canvas holds
+         focus — the focused node gets a ring and its label */
+      if(document.activeElement !== canvas) return;
+      var step = ev.shiftKey ? -1 : 1;
+      var idx = kbFocus ? NODES.indexOf(kbFocus) : (step > 0 ? -1 : 0);
+      kbFocus = NODES[(idx + step + NODES.length) % NODES.length];
+      ensureKbVisible();
+      ev.preventDefault();
+      return;
+    }
+    if(ev.key === "Enter"){
+      if(kbFocus && onCanvas){ focusNode(kbFocus); ev.preventDefault(); }
+      return;
+    }
+    if(ev.key === "Escape" || ev.key === "0"){ kbFocus = null; overview(); ev.preventDefault(); return; }
+    if(ev.key === "+" || ev.key === "="){ zoomCenter(1.25); ev.preventDefault(); return; }
+    if(ev.key === "-" || ev.key === "_"){ zoomCenter(1 / 1.25); ev.preventDefault(); return; }
+    var dirs = {ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1]};
+    var d = dirs[ev.key];
+    if(!d || !onCanvas) return;
+    ev.preventDefault();
+    if(!kbFocus){ kbFocus = selected || byId["marzouq"]; ensureKbVisible(); return; }
+    /* hop to the node lying most nearly in the arrow's direction,
+       preferring actual neighbours along the wires */
+    var best = null, bestScore = -1e9;
+    NODES.forEach(function(m){
+      if(m === kbFocus) return;
+      var vx = m.x - kbFocus.x, vy = m.y - kbFocus.y;
+      var dist = Math.hypot(vx, vy) || 1;
+      var dot = (vx * d[0] + vy * d[1]) / dist;
+      if(dot < .35) return;
+      var score = dot * 1000 - dist * .1 + (adj[kbFocus.id][m.id] ? 60 : 0);
+      if(score > bestScore){ bestScore = score; best = m; }
+    });
+    if(best){ kbFocus = best; ensureKbVisible(); }
+  });
+
+  /* ============================================================
+     THE GLOBE — the particle sphere from the old ecodesign CV,
+     back at the heart of the graph, sitting on the root node.
+     Ice-cyan and white this time (not the old green), denser
+     and more alive: ~700 fibonacci particles slowly rotating,
+     twinkling, with orbit rings, a travelling satellite, and
+     glowing markers for the places the work actually happened —
+     Doha (DineNorder, Qatar University, Seeds/QSTP, FIFA World
+     Cup) and Cairo (home base, freelance).
+     ============================================================ */
+  var GLOBE_R = 255;
+  var globePts = [];
+  (function(){
+    var N = 1150, ga = Math.PI * (3 - Math.sqrt(5));
+    for(var i = 0; i < N; i++){
+      var y = 1 - (i / (N - 1)) * 2;
+      var rad = Math.sqrt(Math.max(0, 1 - y * y));
+      var th = ga * i;
+      globePts.push({x: Math.cos(th) * rad, y: y, z: Math.sin(th) * rad, s: .7 + Math.random() * .8});
+    }
+  })();
+  var globeMarks = [
+    {name: "Doha", sub: "DineNorder · QU · QSTP · FIFA", lat: 25.29, lon: 51.53},
+    {name: "Cairo", sub: "home base · freelance", lat: 30.04, lon: 31.24}
+  ].map(function(m){
+    var la = m.lat * Math.PI / 180, lo = m.lon * Math.PI / 180;
+    return {name: m.name, sub: m.sub, x: Math.cos(la) * Math.sin(lo), y: Math.sin(la), z: Math.cos(la) * Math.cos(lo)};
+  });
+  function globeRot(p, rotY, tiltX){
+    var x = p.x * Math.cos(rotY) + p.z * Math.sin(rotY);
+    var z = -p.x * Math.sin(rotY) + p.z * Math.cos(rotY);
+    var y = p.y * Math.cos(tiltX) - z * Math.sin(tiltX);
+    var z2 = p.y * Math.sin(tiltX) + z * Math.cos(tiltX);
+    return {x: x, y: y, z: z2};
+  }
+  function drawGlobe(t){
+    var root = byId["marzouq"];
+    var c = w2s(root.wx, root.wy);
+    var R = GLOBE_R * cam.s;
+    globeMarks.forEach(function(m){ m._front = false; });
+    if(c.x < -R - 60 || c.x > W + R + 60 || c.y < -R - 60 || c.y > H + R + 60) return;
+    var rotY = reduced ? .7 : t * .14;
+    var tiltX = .42 + (reduced ? 0 : Math.sin(t * .23) * .05);
+    var i, p, d, sx, sy;
+    /* soft halo behind the sphere */
+    var halo = R * 2.6;
+    ctx.globalAlpha = lightMode ? .45 : .75;
+    ctx.drawImage(glows.stack, c.x - halo, c.y - halo, halo * 2, halo * 2);
+    ctx.globalAlpha = 1;
+    /* sphere outline */
+    ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, 6.2832);
+    ctx.strokeStyle = "rgba(" + EDGE + "," + (lightMode ? .35 : .26) + ")"; ctx.lineWidth = 1; ctx.stroke();
+    /* atmosphere — a soft rim of light hugging the sphere */
+    var atm = ctx.createRadialGradient(c.x, c.y, R * .9, c.x, c.y, R * 1.24);
+    atm.addColorStop(0, "rgba(" + EDGE + ",0)");
+    atm.addColorStop(.8, "rgba(" + EDGE + "," + (lightMode ? .10 : .14) + ")");
+    atm.addColorStop(1, "rgba(" + EDGE + ",0)");
+    ctx.beginPath(); ctx.arc(c.x, c.y, R * 1.24, 0, 6.2832);
+    ctx.fillStyle = atm; ctx.fill();
+    /* particles — brighter and bigger on the near face, twinkling */
+    var sizeK = Math.min(2, Math.max(.6, cam.s * 2.3));
+    for(i = 0; i < globePts.length; i++){
+      p = globePts[i];
+      d = globeRot(p, rotY, tiltX);
+      sx = c.x + d.x * R; sy = c.y - d.y * R;
+      var depth = (d.z + 1) / 2;
+      var tw = reduced ? 1 : .72 + .28 * Math.sin(t * 2 + i * 1.7);
+      ctx.globalAlpha = Math.min(1, (.06 + depth * .5) * (.75 + Math.min(.55, cam.s * .35))) * tw;
+      ctx.fillStyle = depth > .72 ? "#ffffff" : (lightMode ? "#0284c7" : "#a8ddfa");
+      ctx.beginPath(); ctx.arc(sx, sy, (.6 + depth * 1.5) * p.s * sizeK, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    /* graticule — latitude rings and meridians turning with the sphere */
+    var gj, gp, glat, glon;
+    ctx.lineWidth = 1;
+    for(glat = -60; glat <= 60; glat += 30){
+      var la2 = glat * Math.PI / 180, cr2 = Math.cos(la2), cy2 = Math.sin(la2);
+      ctx.strokeStyle = "rgba(" + EDGE + "," + (.06 + Math.min(.24, cam.s * .15)).toFixed(3) + ")";
+      ctx.beginPath();
+      for(gj = 0; gj <= 48; gj++){
+        var th2 = gj / 48 * 6.2832;
+        gp = globeRot({x: Math.cos(th2) * cr2, y: cy2, z: Math.sin(th2) * cr2}, rotY, tiltX);
+        var gx = c.x + gp.x * R, gy = c.y - gp.y * R;
+        if(gj === 0) ctx.moveTo(gx, gy); else ctx.lineTo(gx, gy);
+      }
+      ctx.stroke();
+    }
+    for(glon = 0; glon < 6; glon++){
+      var lo0 = glon * Math.PI / 3;
+      ctx.strokeStyle = "rgba(" + EDGE + "," + (.05 + Math.min(.2, cam.s * .13)).toFixed(3) + ")";
+      ctx.beginPath();
+      for(gj = 0; gj <= 48; gj++){
+        var ph2 = gj / 48 * 6.2832;
+        gp = globeRot({x: Math.sin(ph2) * Math.cos(lo0), y: Math.cos(ph2), z: Math.sin(ph2) * Math.sin(lo0)}, rotY, tiltX);
+        var qx = c.x + gp.x * R, qy = c.y - gp.y * R;
+        if(gj === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+      }
+      ctx.stroke();
+    }
+    /* orbit rings */
+    ctx.strokeStyle = "rgba(" + EDGE + ",.30)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, R * 1.22, R * .40, -.45, 0, 6.2832); ctx.stroke();
+    ctx.strokeStyle = "rgba(" + EDGE + ",.17)";
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, R * 1.34, R * .52, .55, 0, 6.2832); ctx.stroke();
+    /* the moon's wider orbit path */
+    ctx.strokeStyle = "rgba(" + EDGE + ",.12)";
+    ctx.beginPath(); ctx.ellipse(c.x, c.y, R * 1.52, R * .62, 0, 0, 6.2832); ctx.stroke();
+    /* helpers: a point on a tilted orbit ellipse, and the
+       direction of travel there (so craft point along their path) */
+    function orbPos(a, orx, ory, rot){
+      var ux = Math.cos(a) * orx, uy = Math.sin(a) * ory;
+      return {x: c.x + ux * Math.cos(rot) - uy * Math.sin(rot), y: c.y + ux * Math.sin(rot) + uy * Math.cos(rot)};
+    }
+    function orbAng(a, orx, ory, rot){
+      var tx = -Math.sin(a) * orx, ty = Math.cos(a) * ory;
+      return Math.atan2(tx * Math.sin(rot) + ty * Math.cos(rot), tx * Math.cos(rot) - ty * Math.sin(rot));
+    }
+    /* a satellite drawn as a satellite — bright body, solar-panel
+       wings, a blinking beacon — not a speck. u is its size unit,
+       scaled off the globe's on-screen radius so it stays clearly
+       visible at overview zoom, phone included. */
+    function drawSatellite(x, y, u, ang, tt){
+      var g = u * 3.6;
+      ctx.drawImage(glows.stack, x - g, y - g, g * 2, g * 2);
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.fillStyle = lightMode ? "#0369a1" : "#2f9fd8";
+      ctx.strokeStyle = lightMode ? "#075985" : "#bae6fd";
+      ctx.lineWidth = Math.max(.7, u * .13);
+      ctx.fillRect(-u * 1.95, -u * .40, u * 1.3, u * .8);
+      ctx.strokeRect(-u * 1.95, -u * .40, u * 1.3, u * .8);
+      ctx.fillRect(u * .65, -u * .40, u * 1.3, u * .8);
+      ctx.strokeRect(u * .65, -u * .40, u * 1.3, u * .8);
+      ctx.strokeStyle = "rgba(" + EDGE + ",.55)"; ctx.lineWidth = Math.max(.5, u * .08);
+      ctx.beginPath();
+      [-1.52, -1.08, 1.08, 1.52].forEach(function(fx){
+        ctx.moveTo(u * fx, -u * .40); ctx.lineTo(u * fx, u * .40);
+      });
+      ctx.stroke();
+      ctx.fillStyle = lightMode ? "#d7e5ee" : "#f2f9ff";
+      ctx.strokeStyle = lightMode ? "#075985" : "#7dd3fc";
+      ctx.lineWidth = Math.max(.7, u * .13);
+      roundRectPath(-u * .52, -u * .58, u * 1.04, u * 1.16, u * .2);
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, -u * .82, u * .17, 0, 6.2832);
+      ctx.fillStyle = lightMode ? "#075985" : "#a8ddfa"; ctx.fill();
+      ctx.restore();
+      if(!reduced && Math.sin(tt * 5 + x * .05) > .15){
+        ctx.beginPath(); ctx.arc(x, y - u * 1.25, Math.max(1.5, u * .24), 0, 6.2832);
+        ctx.fillStyle = "#ffd166"; ctx.fill();
+      }
+    }
+    /* the moon drawn as a moon — a proper pale disc with craters
+       and a shaded limb, riding the wide orbit, labelled so it
+       can never be mistaken for another speck */
+    function drawMoon(x, y, r){
+      var g = r * 2.7;
+      ctx.drawImage(glows.stack, x - g, y - g, g * 2, g * 2);
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
+      ctx.fillStyle = lightMode ? "#c9d6df" : "#dbe7f1"; ctx.fill();
+      ctx.strokeStyle = "rgba(" + EDGE + ",.85)"; ctx.lineWidth = 1.1; ctx.stroke();
+      ctx.save();
+      ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832); ctx.clip();
+      ctx.beginPath(); ctx.arc(x + r * .9, y - r * .35, r * 1.05, 0, 6.2832);
+      ctx.fillStyle = lightMode ? "rgba(100,116,139,.32)" : "rgba(70,100,130,.36)"; ctx.fill();
+      ctx.fillStyle = lightMode ? "rgba(100,116,139,.5)" : "rgba(110,145,175,.55)";
+      [[-.34, -.16, .21], [.10, .36, .15], [-.04, -.54, .12], [-.58, .32, .10], [.38, -.34, .09]].forEach(function(cr){
+        ctx.beginPath(); ctx.arc(x + cr[0] * r, y + cr[1] * r, cr[2] * r, 0, 6.2832); ctx.fill();
+      });
+      ctx.restore();
+      ctx.font = "700 " + Math.max(9.5, r * .82) + "px 'Segoe UI',system-ui,sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = lightMode ? "rgba(18,34,47,.8)" : "rgba(219,238,250,.92)";
+      ctx.fillText("moon", x, y + r + Math.max(8, r * .72));
+    }
+    /* two satellites on the rings + the moon on its wide orbit.
+       Sizes scale with R (the globe's on-screen radius) instead of
+       fixed pixels, so none of them shrink to dots at overview. */
+    var satU = Math.max(4.6, R * .052);
+    var sa = reduced ? .9 : t * .55;
+    var sp1 = orbPos(sa, R * 1.22, R * .40, -.45);
+    drawSatellite(sp1.x, sp1.y, satU, orbAng(sa, R * 1.22, R * .40, -.45), t);
+    var sa2 = reduced ? 3.8 : -t * .34 + 2.4;
+    var sp2 = orbPos(sa2, R * 1.34, R * .52, .55);
+    drawSatellite(sp2.x, sp2.y, satU * .8, orbAng(sa2, R * 1.34, R * .52, .55), t + 2.1);
+    var ma = reduced ? 2.3 : t * .18 + 1.1;
+    var mp = orbPos(ma, R * 1.52, R * .62, 0);
+    drawMoon(mp.x, mp.y, Math.max(8.5, R * .088));
+    if(!reduced){
+      /* dust riding the inner orbit ring */
+      for(var di = 0; di < 26; di++){
+        var da = t * .55 + di * (6.2832 / 26) + Math.sin(di * 7.3) * .05;
+        var dux = Math.cos(da) * R * 1.22, duy = Math.sin(da) * R * .40;
+        var drx = c.x + dux * Math.cos(-.45) - duy * Math.sin(-.45);
+        var dry = c.y + dux * Math.sin(-.45) + duy * Math.cos(-.45);
+        ctx.globalAlpha = .22 + .35 * ((di % 5) / 4);
+        ctx.fillStyle = "rgba(" + EDGE + ",.8)";
+        ctx.beginPath(); ctx.arc(drx, dry, 1.1, 0, 6.2832); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+    /* workplace markers, labelled when they face us. Two passes:
+       first every front marker's rings and dot, then the labels —
+       so a label is always painted last, on a near-opaque pill,
+       in a spot that clears every marker's sonar ring (max radius
+       19), the other label, and the root node's own label pill.
+       The orbit rings and satellites pass behind the opaque pill
+       instead of showing through the text. */
+    var frontMarks = [];
+    globeMarks.forEach(function(m){
+      var d2 = globeRot(m, rotY, tiltX);
+      m._front = d2.z >= .05;
+      m._z = d2.z;
+      if(!m._front) return;
+      m._sx = c.x + d2.x * R; m._sy = c.y - d2.y * R;
+      frontMarks.push(m);
+    });
+    frontMarks.forEach(function(m){
+      var mx = m._sx, my = m._sy;
+      var pulse = reduced ? 0 : Math.sin(t * 2.6) * 2;
+      if(!reduced && !tipNode){
+        /* an expanding sonar ring rolling off each marker —
+           paused while a tip is open, so it never fights the text */
+        var ringP = (t * .7 + (m.name === "Cairo" ? .5 : 0)) % 1;
+        ctx.beginPath(); ctx.arc(mx, my, 4 + ringP * 15, 0, 6.2832);
+        ctx.strokeStyle = "rgba(" + EDGE + "," + (.55 * (1 - ringP)).toFixed(3) + ")"; ctx.lineWidth = 1.2; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(mx, my, 7 + pulse, 0, 6.2832);
+      ctx.strokeStyle = "rgba(" + EDGE + ",.8)"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(mx, my, 3, 0, 6.2832);
+      ctx.fillStyle = lightMode ? "#075985" : "#ffffff"; ctx.fill();
+    });
+    /* labels. On portrait phones the name pills ride at the
+       overview fit scale (an absolute .5 floor hid them entirely
+       on shorter phones, and the old z > .5 facing test dropped
+       Doha's label whenever the globe had turned a little), the
+       text keeps a readable floor size, and the sub-line stays
+       hidden until the zoom passes well past the overview fit —
+       only then does it join the pill. */
+    var portrait = W < 640;
+    var labelMin = portrait ? Math.min(.5, fitS * .9) : .3;
+    if(cam.s > labelMin && frontMarks.length){
+      var gls = portrait ? Math.max(.92, Math.min(1.15, cam.s / 1.3)) : Math.max(.6, Math.min(1.15, cam.s / 1.3));
+      var showSub = portrait ? cam.s > Math.max(.85, fitS * 1.5) : cam.s > .55;
+      var placedBoxes = [];
+      var rootRs = Math.max(30 * cam.s, 3);
+      var rootLabelBox = {x: c.x - 60, y: c.y - rootRs - 36, w: 120, h: 34};
+      function boxFree(bx, by, bw, bh){
+        if(bx < 4 || by < 4 || bx + bw > W - 4 || by + bh > H - 4) return false;
+        var i, o;
+        for(i = 0; i < placedBoxes.length; i++){
+          o = placedBoxes[i];
+          if(bx < o.x + o.w + 3 && bx + bw + 3 > o.x && by < o.y + o.h + 3 && by + bh + 3 > o.y) return false;
+        }
+        if(bx < rootLabelBox.x + rootLabelBox.w && bx + bw > rootLabelBox.x && by < rootLabelBox.y + rootLabelBox.h && by + bh > rootLabelBox.y) return false;
+        /* keep the whole box outside every marker's ring zone:
+           sonar sweep (19) + the static ring (9) + breathing room */
+        for(i = 0; i < frontMarks.length; i++){
+          var fx = frontMarks[i]._sx, fy = frontMarks[i]._sy;
+          var nx = Math.max(bx, Math.min(fx, bx + bw));
+          var ny = Math.max(by, Math.min(fy, by + bh));
+          if(Math.hypot(fx - nx, fy - ny) < 24) return false;
+        }
+        return true;
+      }
+      frontMarks.forEach(function(m){
+        if(m._z <= .12) return;
+        var mx = m._sx, my = m._sy;
+        ctx.font = "700 " + (11 * gls) + "px 'Segoe UI',system-ui,sans-serif";
+        var nameW = ctx.measureText(m.name).width;
+        var subW = 0;
+        if(showSub){
+          ctx.font = "600 " + (9.5 * gls) + "px 'Segoe UI',system-ui,sans-serif";
+          subW = ctx.measureText(m.sub).width;
+        }
+        var pillW = Math.max(nameW, subW) + 14, pillH = (showSub ? 30 : 17) * gls + 6;
+        var cands = [
+          [mx + 25, my - pillH / 2],
+          [mx + 25, my + 27],
+          [mx + 25, my - 27 - pillH],
+          [mx - 25 - pillW, my - pillH / 2],
+          [mx - 25 - pillW, my + 27],
+          [mx - 25 - pillW, my - 27 - pillH],
+          [mx - pillW / 2, my + 27],
+          [mx - pillW / 2, my - 27 - pillH]
+        ];
+        var pick = null;
+        for(var ci = 0; ci < cands.length; ci++){
+          if(boxFree(cands[ci][0], cands[ci][1], pillW, pillH)){ pick = {x: cands[ci][0], y: cands[ci][1]}; break; }
+        }
+        if(!pick){
+          /* never drop a label: fall back to the right-hand spot,
+             clamped on screen, even if something else is near */
+          pick = {x: Math.max(4, Math.min(W - pillW - 4, mx + 25)), y: Math.max(4, Math.min(H - pillH - 4, my - pillH / 2))};
+        }
+        placedBoxes.push({x: pick.x, y: pick.y, w: pillW, h: pillH});
+        roundRectPath(pick.x, pick.y, pillW, pillH, 7);
+        ctx.fillStyle = GLOBE_PILL; ctx.fill();
+        ctx.strokeStyle = "rgba(" + EDGE + ",.4)"; ctx.lineWidth = 1; ctx.stroke();
+        var cy = pick.y + pillH / 2;
+        ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.font = "700 " + (11 * gls) + "px 'Segoe UI',system-ui,sans-serif";
+        ctx.fillStyle = INK;
+        ctx.fillText(m.name, pick.x + 7, showSub ? cy - 7 * gls : cy);
+        if(showSub){
+          ctx.font = "600 " + (9.5 * gls) + "px 'Segoe UI',system-ui,sans-serif";
+          ctx.fillStyle = lightMode ? "rgba(18,34,47,.78)" : "rgba(195,213,226,.9)";
+          ctx.fillText(m.sub, pick.x + 7, cy + 8 * gls);
+        }
+        ctx.textAlign = "center";
+      });
+    }
+  }
+
+  /* ---------- draw ---------- */
+  function roundRectPath(x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+  function draw(t){
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+
+    /* stars — twinkling */
+    ctx.fillStyle = lightMode ? "rgba(3,105,161,.5)" : "rgba(191,230,253,.8)";
+    stars.forEach(function(st){
+      var sp = w2s(st.x, st.y);
+      if(sp.x < -4 || sp.x > W + 4 || sp.y < -4 || sp.y > H + 4) return;
+      ctx.globalAlpha = st.a * (reduced ? 1 : .62 + .38 * Math.sin(t * 1.8 + st.x * .9 + st.y * .7));
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, st.r, 0, 6.2832); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+
+    /* the globe at the heart of the graph */
+    drawGlobe(t);
+
+    /* edges */
+    EDGES.forEach(function(e){
+      var a = byId[e[0]], b = byId[e[1]];
+      if(!a || !b) return;
+      var pa = w2s(a.wx, a.wy), pb = w2s(b.wx, b.wy);
+      var hot = selected && (selected.id === e[0] || selected.id === e[1]);
+      var hov = hover && (hover.id === e[0] || hover.id === e[1]);
+      var warm = visited[e[0]] && visited[e[1]];
+      if(hot){ ctx.strokeStyle = "rgba(" + EDGE + ",.9)"; ctx.lineWidth = 1.8; }
+      else if(selected){ ctx.strokeStyle = "rgba(" + EDGE + ",.05)"; ctx.lineWidth = 1; }
+      else if(warm){ ctx.strokeStyle = "rgba(255,190,90,.55)"; ctx.lineWidth = 1.4; }
+      else { ctx.strokeStyle = "rgba(" + EDGE + "," + (hov ? .5 : .20) + ")"; ctx.lineWidth = 1; }
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+    });
+
+    /* pulses travelling the wires — signals moving through the brain */
+    if(!reduced){
+      EDGES.forEach(function(e, idx){
+        var a = byId[e[0]], b = byId[e[1]];
+        if(!a || !b) return;
+        var pa = w2s(a.wx, a.wy), pb = w2s(b.wx, b.wy);
+        if((pa.x < -30 && pb.x < -30) || (pa.x > W + 30 && pb.x > W + 30) || (pa.y < -30 && pb.y < -30) || (pa.y > H + 30 && pb.y > H + 30)) return;
+        var hot = selected && (selected.id === e[0] || selected.id === e[1]);
+        /* pulses on the focused node's wires run faster + brighter */
+        var pr = (t * (hot ? .5 : .16) + idx * .618) % 1;
+        var px = pa.x + (pb.x - pa.x) * pr, py = pa.y + (pb.y - pa.y) * pr;
+        ctx.beginPath(); ctx.arc(px, py, hot ? 3 : 1.6, 0, 6.2832);
+        ctx.fillStyle = "rgba(" + EDGE + "," + (hot ? .98 : selected ? .14 : .48) + ")"; ctx.fill();
+      });
+    }
+
+    /* nodes + labels */
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    NODES.forEach(function(n){
+      var sp = w2s(n.wx, n.wy);
+      var rs = n.r * cam.s;
+      if(sp.x < -90 || sp.x > W + 90 || sp.y < -90 || sp.y > H + 90) return;
+      var isSel = selected === n, isHov = hover === n;
+      var isNb = selected && adj[selected.id][n.id];
+      var isKb = kbFocus === n;
+      /* deepened focus: neighbours lift + brighten, everything
+         else falls back to a whisper while a node is focused */
+      var dim = selected && !isSel && !isNb;
+      if(isNb){ rs *= 1.16; sp = {x: sp.x, y: sp.y - 3}; }
+      ctx.globalAlpha = dim ? .08 : 1;
+      var glowR = rs * (isSel ? 4.4 : isHov || isNb || isKb ? 3.8 : 3.1) * ((n.hub || n.root) && !reduced ? 1 + Math.sin(t * 1.5 + n.phase) * .07 : 1);
+      ctx.drawImage(glows[n.cl], sp.x - glowR, sp.y - glowR, glowR * 2, glowR * 2);
+      ctx.beginPath(); ctx.arc(sp.x, sp.y, Math.max(rs, 2.5), 0, 6.2832);
+      ctx.fillStyle = COLORS[n.cl]; ctx.fill();
+      if(n.root){
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, Math.max(rs * .45, 1.5), 0, 6.2832);
+        ctx.fillStyle = lightMode ? "#e0f2fe" : "#0b2a44"; ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      /* visited nodes keep a small warm dot */
+      if(visited[n.id] && !isSel){
+        ctx.beginPath(); ctx.arc(sp.x + rs * .78, sp.y - rs * .78, Math.max(2, rs * .2), 0, 6.2832);
+        ctx.fillStyle = lightMode ? "#b45309" : "#ffd166"; ctx.fill();
+      }
+      if(isSel || isHov || isKb){
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, rs + 6 + (isSel && !reduced ? Math.sin(t * 3.2) * 2 : 0), 0, 6.2832);
+        ctx.strokeStyle = "rgba(" + EDGE + ",.95)"; ctx.lineWidth = isKb && !isSel ? 2.4 : 1.8; ctx.stroke();
+      }
+      /* label pill */
+      var showLabel = !dim && (n.hub || n.root || isSel || isHov || isNb || isKb || cam.s >= .62);
+      n._label = null;
+      if(!showLabel) return;
+      var ls = labelScale();
+      var fs = (n.root ? 13 : n.hub ? 14 : 13) * ls * ((n.hub || n.root) && W < 640 ? 1.3 : 1);
+      ctx.font = "700 " + fs + "px 'Segoe UI',system-ui,sans-serif";
+      var tw = ctx.measureText(n.label).width;
+      var pw = tw + 10 + 10 * ls, ph = fs + 6 + 6 * ls;
+      var lx = sp.x, ly = sp.y - rs - ph / 2 - 7;
+      if(ly - ph / 2 < 4) ly = sp.y + rs + ph / 2 + 7;
+      lx = Math.max(pw / 2 + 3, Math.min(W - pw / 2 - 3, lx));
+      n._label = {x: lx - pw / 2, y: ly - ph / 2, w: pw, h: ph};
+      roundRectPath(lx - pw / 2, ly - ph / 2, pw, ph, ph / 2);
+      ctx.fillStyle = PILL; ctx.fill();
+      if(isSel || isKb){ ctx.strokeStyle = "rgba(" + EDGE + ",.9)"; ctx.lineWidth = 1.2; ctx.stroke(); }
+      ctx.fillStyle = INK;
+      ctx.fillText(n.label, lx, ly + .5);
+    });
+
+    /* globe marker dots ride on top of everything else, so a
+       marker passing near the middle of the sphere is never
+       half-hidden behind the root dot or its label pill */
+    globeMarks.forEach(function(m){
+      if(!m._front) return;
+      ctx.beginPath(); ctx.arc(m._sx, m._sy, 7 + (reduced ? 0 : Math.sin(t * 2.6) * 2), 0, 6.2832);
+      ctx.strokeStyle = "rgba(" + EDGE + ",.8)"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(m._sx, m._sy, 3, 0, 6.2832);
+      ctx.fillStyle = lightMode ? "#075985" : "#ffffff"; ctx.fill();
+    });
+  }
+
+  var clock = {last: 0};
+  function frameLoop(ts){
+    requestAnimationFrame(frameLoop);
+    if(document.hidden) return;
+    var r = frame.getBoundingClientRect();
+    if(r.bottom < -80 || r.top > window.innerHeight + 80) return;
+    /* if the viewport changed shape without a clean resize event
+       (phone rotation, desktop-site mode settling into landscape),
+       re-fit the canvas bitmap to the real size so nothing ever
+       renders squeezed or stretched */
+    if(frame.clientWidth && (frame.clientWidth !== W || frame.clientHeight !== H)) resize();
+    var t = ts / 1000;
+    /* clamp the pan on BOTH the target and the live camera:
+       a good part of the graph always stays in frame */
+    clampPan(target);
+    clampPan(cam);
+    /* slow, smooth, frame-rate independent glide — the camera
+       eases toward its target instead of snapping after it */
+    var dt = Math.min(.05, Math.max(.001, t - (clock.last || t - .016)));
+    var k = reduced ? 1 : 1 - Math.exp(-dt * 5.2);
+    cam.x += (target.x - cam.x) * k;
+    cam.y += (target.y - cam.y) * k;
+    cam.s += (target.s - cam.s) * k;
+    if(Math.abs(target.s - cam.s) < .0005) cam.s = target.s;
+    if(!reduced){
+      NODES.forEach(function(n){
+        n.wx = n.x + Math.sin(t * .45 + n.phase) * 4.5;
+        n.wy = n.y + Math.cos(t * .38 + n.phase * 1.3) * 4.5;
+      });
+      idle.x = Math.sin(t * .21) * 7;
+      idle.y = Math.cos(t * .17) * 6;
+      idle.s = 1 + Math.sin(t * .45) * .008;
+    }
+    draw(t);
+    positionTip();
+    clock.last = t;
+  }
+
+  window.addEventListener("resize", resize);
+  window.addEventListener("orientationchange", function(){ setTimeout(resize, 80); setTimeout(resize, 350); });
+  if(window.visualViewport) window.visualViewport.addEventListener("resize", resize);
+  resize();
+  var f0 = fitTarget();
+  cam = {x: f0.x, y: f0.y, s: f0.s}; target = {x: f0.x, y: f0.y, s: f0.s};
+  hideTip();
+  requestAnimationFrame(frameLoop);
+  if(reduced){ setTimeout(function(){ draw(0); }, 350); }
+})();
+</script>
+</body>
+</html>
